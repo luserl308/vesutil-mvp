@@ -7,6 +7,8 @@ import okhttp3.CookieJar
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Interceptor
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.*
@@ -26,6 +28,7 @@ data class Offer(
     val description: String = "",
     @SerializedName("pickupAvailable") val pickupAvailable: Boolean = false,
     val icon: String? = null,
+    val imageUrl: String? = null,
     val demo: Boolean? = null
 )
 data class User(val id: String? = null, val email: String? = null, @SerializedName("displayName") val displayName: String? = null, val status: String? = null)
@@ -35,7 +38,7 @@ data class Company(val id: String? = null, val legalName: String = "", val displ
 data class Branch(val id: String = "", val name: String = "", val address: String = "", val city: String = "", val region: String? = null, val status: String = "draft")
 data class CompanyResponse(val company: Company? = null, val role: String? = null, val branches: List<Branch> = emptyList(), val error: String? = null)
 data class CompanyListResponse(val data: List<Branch> = emptyList(), val error: String? = null)
-data class ManagedOffer(val id: String = "", val branchId: String = "", val kind: String = "", val title: String = "", val description: String? = null, val priceType: String? = null, val priceMin: Double? = null, val priceMax: Double? = null, val priceUnit: String? = null, val minimumQuantity: Double? = null, val quantityUnit: String? = null, val status: String = "draft", val category: String? = null)
+data class ManagedOffer(val id: String = "", val branchId: String = "", val kind: String = "", val title: String = "", val description: String? = null, val priceType: String? = null, val priceMin: Double? = null, val priceMax: Double? = null, val priceUnit: String? = null, val minimumQuantity: Double? = null, val quantityUnit: String? = null, val status: String = "draft", val category: String? = null, val imageUrl: String? = null)
 data class ManagedOffersResponse(val data: List<ManagedOffer> = emptyList(), val error: String? = null)
 data class CatalogOption(val slug: String = "", val name: String = "")
 data class CompanyOptions(val materials: List<CatalogOption> = emptyList(), val services: List<CatalogOption> = emptyList())
@@ -58,6 +61,7 @@ interface VesutilApi {
     @GET("api/company/options") suspend fun companyOptions(): CompanyOptions
     @POST("api/company/offers") suspend fun createOffer(@Body body: Map<String, Any>): MutationResponse
     @PATCH("api/company/offers") suspend fun updateOffer(@Body body: Map<String, Any>): MutationResponse
+    @Multipart @POST("api/company/offers/{offerId}/images") suspend fun uploadOfferImage(@Path("offerId") offerId: String, @Part file: MultipartBody.Part): MutationResponse
 }
 
 object ApiClient {
@@ -80,6 +84,7 @@ object ApiClient {
             .build()
         chain.proceed(request)
     }
+    fun absoluteUrl(path: String): String = BuildConfig.API_BASE_URL.trimEnd('/') + "/" + path.trimStart('/')
     val api: VesutilApi by lazy {
         require(!BuildConfig.API_BASE_URL.contains("YOUR-RAILWAY-DOMAIN")) {
             "Укажите VESUTIL_API_BASE_URL в android/gradle.properties"

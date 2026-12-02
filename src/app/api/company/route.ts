@@ -67,18 +67,21 @@ export async function PATCH(request: NextRequest) {
     const legalName = typeof body.legalName === "string" ? body.legalName.trim().slice(0,240) : context.company.legalName;
     const displayName = typeof body.displayName === "string" ? body.displayName.trim().slice(0,160) : context.company.displayName;
     const taxId = typeof body.taxId === "string" ? body.taxId.replace(/\s/g,"") : context.company.taxId;
+    const status = body.status === "active" || body.status === "paused" ? body.status : context.company.status;
+    if (body.status !== undefined && !["active", "paused"].includes(body.status))
+      return NextResponse.json({ error: "Допустимые статусы компании: active или paused." }, { status: 400 });
     if (!legalName || !displayName || (taxId && !/^[0-9]{10}([0-9]{2})?$/.test(taxId)))
       return NextResponse.json({ error: "Проверьте название и ИНН компании." }, { status: 400 });
     await dbPool!.query(
       `UPDATE companies SET legal_name=$2, display_name=$3, tax_id=$4, description=$5,
-       website_url=$6, public_email=$7, public_phone=$8, updated_at=now() WHERE id=$1`,
+       website_url=$6, public_email=$7, public_phone=$8, status=$9, updated_at=now() WHERE id=$1`,
       [context.company.id, legalName, displayName, taxId || null,
        typeof body.description === "string" ? body.description.slice(0,3000) : context.company.description,
        typeof body.websiteUrl === "string" ? body.websiteUrl.slice(0,500) : context.company.websiteUrl,
        typeof body.publicEmail === "string" ? body.publicEmail.slice(0,254) : context.company.publicEmail,
-       typeof body.publicPhone === "string" ? body.publicPhone.slice(0,40) : context.company.publicPhone],
+       typeof body.publicPhone === "string" ? body.publicPhone.slice(0,40) : context.company.publicPhone, status],
     );
-    await audit(context.company.id, context.user.id, "company", context.company.id, "company.updated", { fields: Object.keys(body).filter(k => ["legalName","displayName","taxId","description","websiteUrl","publicEmail","publicPhone"].includes(k)) });
+    await audit(context.company.id, context.user.id, "company", context.company.id, body.status ? "company.status_changed" : "company.updated", { status, fields: Object.keys(body).filter(k => ["legalName","displayName","taxId","description","websiteUrl","publicEmail","publicPhone","status"].includes(k)) });
     return NextResponse.json({ success: true });
   } catch { return NextResponse.json({ error: "Не удалось обновить компанию." }, { status: 503 }); }
 }

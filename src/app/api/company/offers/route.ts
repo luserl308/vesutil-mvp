@@ -79,12 +79,14 @@ export async function PATCH(request:NextRequest){
   const b=await request.json();const id=typeof b.offerId==="string"?b.offerId:"";
   if(!/^[0-9a-f-]{36}$/i.test(id))return NextResponse.json({error:"Некорректное предложение."},{status:400});
   const current=await dbPool!.query(
-   `SELECT o.* FROM offers o JOIN branches br ON br.id=o.branch_id WHERE o.id=$1 AND br.company_id=$2`,[id,c.company.id]);
+   `SELECT o.*, br.status AS branch_status, co.status AS company_status FROM offers o JOIN branches br ON br.id=o.branch_id JOIN companies co ON co.id=br.company_id WHERE o.id=$1 AND br.company_id=$2`,[id,c.company.id]);
   if(!current.rowCount)return NextResponse.json({error:"Предложение не найдено."},{status:404});
   const old=current.rows[0];
   const title=typeof b.title==="string"?b.title.trim().slice(0,200):old.title;
   const description=typeof b.description==="string"?b.description.slice(0,4000):old.description;
   const status=statuses.includes(b.status)?b.status:old.status;
+  if (status === "published" && (old.company_status !== "active" || old.branch_status !== "active"))
+   return NextResponse.json({error:"Для публикации сначала активируйте компанию и филиал."},{status:409});
   const priceType=priceTypes.includes(b.priceType)?b.priceType:old.price_type;
   const priceMin=b.priceMin===undefined?old.price_min:b.priceMin===null?null:Number(b.priceMin);
   const priceMax=b.priceMax===undefined?old.price_max:b.priceMax===null?null:Number(b.priceMax);

@@ -188,7 +188,7 @@ private fun CompanyDashboard(authenticated: Boolean, onLogin: () -> Unit, modifi
                 busy = true
                 try {
                     val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
-                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Не удалось прочитать фотографию")
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IllegalStateException("Не удалось прочитать фотографию")
                     if (bytes.size > 8 * 1024 * 1024) error("Фотография должна быть не больше 8 МБ")
                     val ext = when (mime) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
                     val body = bytes.toRequestBody(mime.toMediaType())
@@ -346,7 +346,7 @@ private fun CompanyDashboard(authenticated: Boolean, onLogin: () -> Unit, modifi
                         offer.imageUrl?.let { AsyncImage(model = ApiClient.absoluteUrl(it), contentDescription = "Фотография предложения", modifier = Modifier.fillMaxWidth().height(170.dp)) }
                         Text(offer.title, fontWeight = FontWeight.SemiBold)
                         Text((offer.category ?: "") + " • " + offer.status, style = MaterialTheme.typography.bodySmall)
-                        TextButton(enabled = !busy, onClick = { imageTargetOfferId = offer.id; imagePicker.launch("image/*") }) { Text(if (offer.imageUrl == null) "Добавить фотографию" else "Заменить фотографию") }
+                        TextButton(enabled = !busy, onClick = { imageTargetOfferId = offer.id; imagePicker.launch("image/*") }) { Text(if (offer.imageUrl == null) "Добавить фотографию" else "Обновить фотографию") }
                         TextButton(onClick = {
                             kotlinx.coroutines.MainScope().launch {
                                 try {

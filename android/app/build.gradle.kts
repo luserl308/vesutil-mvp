@@ -5,7 +5,7 @@ plugins {
 }
 
 val apiBaseUrl = (project.findProperty("VESUTIL_API_BASE_URL") as String?)
-    ?: "https://YOUR-RAILWAY-DOMAIN/"
+    ?: "https://YOUR-VESUTIL-DOMAIN/"
 
 android {
     namespace = "ru.vesutil.app"
@@ -14,8 +14,8 @@ android {
         applicationId = "ru.vesutil.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
     buildFeatures { compose = true; buildConfig = true }
@@ -39,5 +39,6 @@ dependencies {
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("io.coil-kt:coil-compose:2.7.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

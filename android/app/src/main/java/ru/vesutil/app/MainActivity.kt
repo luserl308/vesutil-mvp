@@ -180,6 +180,18 @@ private fun CompanyDashboard(authenticated: Boolean, onLogin: () -> Unit, modifi
     var editOfferDescription by remember { mutableStateOf("") }
     var editOfferPrice by remember { mutableStateOf("") }
     var imageTargetOfferId by remember { mutableStateOf("") }
+    suspend fun refresh() {
+        val api = ApiClient.api
+        val result = api.company()
+        company = result.company
+        branches = result.branches
+        legalName = result.company?.legalName.orEmpty()
+        displayName = result.company?.displayName.orEmpty()
+        taxId = result.company?.taxId.orEmpty()
+        offers = api.managedOffers().data
+        options = api.companyOptions()
+        if (branchId.isBlank()) branchId = branches.firstOrNull()?.id.orEmpty()
+    }
     val context = LocalContext.current
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null && imageTargetOfferId.isNotBlank()) {
@@ -201,18 +213,6 @@ private fun CompanyDashboard(authenticated: Boolean, onLogin: () -> Unit, modifi
         }
     }
 
-    suspend fun refresh() {
-        val api = ApiClient.api
-        val result = api.company()
-        company = result.company
-        branches = result.branches
-        legalName = result.company?.legalName.orEmpty()
-        displayName = result.company?.displayName.orEmpty()
-        taxId = result.company?.taxId.orEmpty()
-        offers = api.managedOffers().data
-        options = api.companyOptions()
-        if (branchId.isBlank()) branchId = branches.firstOrNull()?.id.orEmpty()
-    }
     LaunchedEffect(authenticated) {
         if (authenticated) {
             busy = true

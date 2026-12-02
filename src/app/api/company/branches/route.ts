@@ -53,6 +53,12 @@ export async function PATCH(request: NextRequest) {
     if(!context.company)return NextResponse.json({error:"Компания не найдена."},{status:404});
     const b=await request.json(); const id=typeof b.branchId==="string"?b.branchId:"";
     if(!/^[0-9a-f-]{36}$/i.test(id))return NextResponse.json({error:"Некорректный филиал."},{status:400});
+    if (b.status !== undefined && !["draft","active","paused"].includes(b.status))
+      return NextResponse.json({error:"Недопустимый статус филиала."},{status:400});
+    if (b.status !== undefined && !["owner","admin"].includes(context.company.role))
+      return NextResponse.json({error:"Менять статус филиала может владелец или администратор."},{status:403});
+    if (b.status === "active" && context.company.status !== "active")
+      return NextResponse.json({error:"Сначала опубликуйте компанию."},{status:409});
     const result=await dbPool!.query(
       `UPDATE branches SET name=COALESCE($3,name),address=COALESCE($4,address),city=COALESCE($5,city),
        region=COALESCE($6,region),contact_phone=COALESCE($7,contact_phone),contact_email=COALESCE($8,contact_email),

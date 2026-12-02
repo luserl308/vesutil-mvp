@@ -1,0 +1,71 @@
+package ru.vesutil.app.data
+
+import com.google.gson.annotations.SerializedName
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Interceptor
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.http.*
+
+data class ApiEnvelope<T>(val data: T? = null, val meta: ApiMeta? = null, val error: String? = null, val message: String? = null)
+data class ApiMeta(val source: String? = null, val demo: Boolean? = null, val count: Int? = null)
+data class Category(val id: String? = null, val kind: String? = null, val name: String = "", val slug: String? = null)
+data class Offer(
+    val id: String = "",
+    val kind: String = "material",
+    val title: String = "",
+    val category: String = "",
+    @SerializedName("categorySlug") val categorySlug: String? = null,
+    val location: String = "",
+    @SerializedName("priceLabel") val priceLabel: String = "По запросу",
+    val unit: String? = null,
+    val description: String = "",
+    @SerializedName("pickupAvailable") val pickupAvailable: Boolean = false,
+    val icon: String? = null,
+    val demo: Boolean? = null
+)
+data class User(val id: String? = null, val email: String? = null, @SerializedName("displayName") val displayName: String? = null, val status: String? = null)
+data class MeResponse(val authenticated: Boolean = false, val user: User? = null, val error: String? = null)
+data class AuthResponse(val success: Boolean? = null, val message: String? = null, val error: String? = null)
+
+interface VesutilApi {
+    @GET("api/catalog/offers") suspend fun offers(@Query("kind") kind: String, @Query("q") query: String? = null, @Query("city") city: String? = null, @Query("category") category: String? = null, @Query("pickup") pickup: Boolean? = null): ApiEnvelope<List<Offer>>
+    @GET("api/catalog/categories") suspend fun categories(@Query("kind") kind: String): ApiEnvelope<List<Category>>
+    @GET("api/auth/me") suspend fun me(): MeResponse
+    @POST("api/auth/login") suspend fun login(@Body body: Map<String, String>): AuthResponse
+    @POST("api/auth/register") suspend fun register(@Body body: Map<String, String>): AuthResponse
+    @POST("api/auth/logout") suspend fun logout(): AuthResponse
+}
+
+object ApiClient {
+    private val cookieJar = object : CookieJar {
+        private val cookies = mutableListOf<Cookie>()
+        override fun saveFromResponse(url: HttpUrl, newCookies: List<Cookie>) {
+            synchronized(cookies) {
+                cookies.removeAll { old -> newCookies.any { it.name == old.name } }
+                cookies.addAll(newCookies.filterNot { it.expiresAt < System.currentTimeMillis() })
+            }
+        }
+        override fun loadForRequest(url: HttpUrl): List<Cookie> = synchronized(cookies) {
+            cookies.removeAll { it.expiresAt < System.currentTimeMillis() }
+            cookies.filter { it.matches(url) }
+        }
+    }
+    private val originInterceptor = Interceptor { chain ->
+        val request = chain.request().newBuilder()
+            .header("Origin", chain.request().url.newBuilder().encodedPath("/").build().toString().trimEnd('/'))
+            .build()
+        chain.proceed(request)
+    }
+    val api: VesutilApi by lazy {
+        require(!BuildConfig.API_BASE_URL.contains("YOUR-RAILWAY-DOMAIN")) {
+            "Укажите VESUTIL_API_BASE_URL в android/gradle.properties"
+        }
+        val client = OkHttpClient.Builder().cookieJar(cookieJar).addInterceptor(originInterceptor).build()
+        Retrofit.Builder().baseUrl(BuildConfig.API_BASE_URL).client(client)
+            .addConverterFactory(GsonConverterFactory.create()).build().create(VesutilApi::class.java)
+    }
+}

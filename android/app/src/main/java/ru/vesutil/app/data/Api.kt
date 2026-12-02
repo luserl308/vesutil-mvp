@@ -31,8 +31,8 @@ data class Offer(
 data class User(val id: String? = null, val email: String? = null, @SerializedName("displayName") val displayName: String? = null, val status: String? = null)
 data class MeResponse(val authenticated: Boolean = false, val user: User? = null, val error: String? = null)
 data class AuthResponse(val success: Boolean? = null, val message: String? = null, val error: String? = null)
-data class Company(val id: String? = null, val legalName: String = "", val displayName: String = "", val taxId: String? = null, val description: String? = null, val role: String? = null)
-data class Branch(val id: String = "", val name: String = "", val address: String = "", val city: String = "", val region: String? = null)
+data class Company(val id: String? = null, val legalName: String = "", val displayName: String = "", val taxId: String? = null, val description: String? = null, val role: String? = null, val status: String = "draft")
+data class Branch(val id: String = "", val name: String = "", val address: String = "", val city: String = "", val region: String? = null, val status: String = "draft")
 data class CompanyResponse(val company: Company? = null, val role: String? = null, val branches: List<Branch> = emptyList(), val error: String? = null)
 data class CompanyListResponse(val data: List<Branch> = emptyList(), val error: String? = null)
 data class ManagedOffer(val id: String = "", val branchId: String = "", val kind: String = "", val title: String = "", val description: String? = null, val priceType: String? = null, val priceMin: Double? = null, val priceMax: Double? = null, val priceUnit: String? = null, val minimumQuantity: Double? = null, val quantityUnit: String? = null, val status: String = "draft", val category: String? = null)
@@ -53,6 +53,7 @@ interface VesutilApi {
     @PATCH("api/company") suspend fun updateCompany(@Body body: Map<String, String>): MutationResponse
     @GET("api/company/branches") suspend fun branches(): CompanyListResponse
     @POST("api/company/branches") suspend fun createBranch(@Body body: Map<String, String>): MutationResponse
+    @PATCH("api/company/branches") suspend fun updateBranch(@Body body: Map<String, String>): MutationResponse
     @GET("api/company/offers") suspend fun managedOffers(): ManagedOffersResponse
     @GET("api/company/options") suspend fun companyOptions(): CompanyOptions
     @POST("api/company/offers") suspend fun createOffer(@Body body: Map<String, Any>): MutationResponse

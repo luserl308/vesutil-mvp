@@ -109,8 +109,8 @@ export async function PATCH(request:NextRequest){
     await client.query("UPDATE offer_price_history SET effective_to=now() WHERE offer_id=$1 AND effective_to IS NULL",[id]);
     await client.query(
      `INSERT INTO offer_price_history(offer_id,price_type,price_min,price_max,currency,price_unit,version)
-      SELECT $1,$2,$3,$4,currency,$5,COALESCE(MAX(version),0)+1 FROM offer_price_history WHERE offer_id=$1`,
-     [id,priceType,priceMin,priceMax,typeof b.priceUnit==="string"?b.priceUnit.slice(0,40):old.price_unit]);
+      VALUES($1,$2,$3,$4,$5,$6,(SELECT COALESCE(MAX(version),0)+1 FROM offer_price_history WHERE offer_id=$1))`,
+     [id,priceType,priceMin,priceMax,old.currency,typeof b.priceUnit==="string"?b.priceUnit.slice(0,40):old.price_unit]);
    }
    await client.query("COMMIT");
   }catch(e){await client.query("ROLLBACK");throw e;}finally{client.release();}

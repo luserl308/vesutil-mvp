@@ -2,6 +2,8 @@ package ru.vesutil.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
@@ -12,6 +14,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.ui.platform.LocalContext
+import coil.compose.AsyncImage
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -99,6 +106,7 @@ fun VesutilApp() {
                         items(offers) { offer ->
                             ElevatedCard(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    offer.imageUrl?.let { AsyncImage(model = ApiClient.absoluteUrl(it), contentDescription = "Фотография предложения", modifier = Modifier.fillMaxWidth().height(170.dp)) }
                                     Text(offer.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                     Text(offer.category + " • " + offer.location, style = MaterialTheme.typography.bodySmall)
                                     Text(offer.priceLabel + (offer.unit?.let { " / $it" } ?: ""), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
@@ -171,6 +179,27 @@ private fun CompanyDashboard(authenticated: Boolean, onLogin: () -> Unit, modifi
     var editOfferTitle by remember { mutableStateOf("") }
     var editOfferDescription by remember { mutableStateOf("") }
     var editOfferPrice by remember { mutableStateOf("") }
+    var imageTargetOfferId by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null && imageTargetOfferId.isNotBlank()) {
+            val targetId = imageTargetOfferId
+            kotlinx.coroutines.MainScope().launch {
+                busy = true
+                try {
+                    val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Не удалось прочитать фотографию")
+                    if (bytes.size > 8 * 1024 * 1024) error("Фотография должна быть не больше 8 МБ")
+                    val ext = when (mime) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
+                    val body = bytes.toRequestBody(mime.toMediaType())
+                    val part = MultipartBody.Part.createFormData("file", "vesutil-photo.$ext", body)
+                    val result = ApiClient.api.uploadOfferImage(targetId, part)
+                    if (result.error != null) error = result.error else { refresh(); message = "Фотография загружена" }
+                } catch (e: Exception) { error = e.message ?: "Не удалось загрузить фотографию" }
+                finally { busy = false; imageTargetOfferId = "" }
+            }
+        }
+    }
 
     suspend fun refresh() {
         val api = ApiClient.api
@@ -314,8 +343,10 @@ private fun CompanyDashboard(authenticated: Boolean, onLogin: () -> Unit, modifi
             offers.forEach { offer ->
                 ElevatedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
+                        offer.imageUrl?.let { AsyncImage(model = ApiClient.absoluteUrl(it), contentDescription = "Фотография предложения", modifier = Modifier.fillMaxWidth().height(170.dp)) }
                         Text(offer.title, fontWeight = FontWeight.SemiBold)
                         Text((offer.category ?: "") + " • " + offer.status, style = MaterialTheme.typography.bodySmall)
+                        TextButton(enabled = !busy, onClick = { imageTargetOfferId = offer.id; imagePicker.launch("image/*") }) { Text(if (offer.imageUrl == null) "Добавить фотографию" else "Заменить фотографию") }
                         TextButton(onClick = {
                             kotlinx.coroutines.MainScope().launch {
                                 try {

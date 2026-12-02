@@ -16,6 +16,7 @@ export async function GET(request:NextRequest){
     o.price_min AS "priceMin",o.price_max AS "priceMax",o.currency,o.price_unit AS "priceUnit",
     o.minimum_quantity AS "minimumQuantity",o.quantity_unit AS "quantityUnit",o.pickup_available AS "pickupAvailable",
     o.delivery_available AS "deliveryAvailable",o.conditions,o.status,o.valid_until AS "validUntil",
+    (SELECT '/api/media/' || d.id::text FROM offer_documents d WHERE d.offer_id=o.id ORDER BY d.uploaded_at LIMIT 1) AS "imageUrl",
     COALESCE(m.name,s.name) AS category
     FROM offers o JOIN branches b ON b.id=o.branch_id
     LEFT JOIN materials m ON m.id=o.material_id LEFT JOIN service_types s ON s.id=o.service_type_id

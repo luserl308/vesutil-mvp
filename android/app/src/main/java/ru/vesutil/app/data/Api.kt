@@ -86,7 +86,7 @@ object ApiClient {
     }
     fun absoluteUrl(path: String): String = BuildConfig.API_BASE_URL.trimEnd('/') + "/" + path.trimStart('/')
     val api: VesutilApi by lazy {
-        require(!BuildConfig.API_BASE_URL.contains("YOUR-RAILWAY-DOMAIN")) {
+        require(!BuildConfig.API_BASE_URL.contains("YOUR-VESUTIL-DOMAIN")) {
             "Укажите VESUTIL_API_BASE_URL в android/gradle.properties"
         }
         val client = OkHttpClient.Builder().cookieJar(cookieJar).addInterceptor(originInterceptor).build()

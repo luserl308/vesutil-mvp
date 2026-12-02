@@ -51,6 +51,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ of
     const fullPath = path.join(root, storageKey);
     await writeFile(fullPath, bytes, { flag: "wx" });
 
+    let imageId: string;
     try {
       const originalName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 160) || "photo";
       const saved = await dbPool!.query(
@@ -58,13 +59,13 @@ export async function POST(request: NextRequest, context: { params: Promise<{ of
          VALUES($1,$2,$3,$4,$5) RETURNING id::text`,
         [offerId, storageKey, originalName, mimeType, bytes.length],
       );
-      const imageId = saved.rows[0].id;
-      await audit(auth.company.id, auth.user.id, "offer_image", imageId, "offer.image_uploaded", { offerId, mimeType, size: bytes.length });
-      return NextResponse.json({ success: true, id: imageId, imageUrl: "/api/media/" + imageId }, { status: 201 });
+      imageId = saved.rows[0].id;
     } catch (error) {
       await unlink(fullPath).catch(() => undefined);
       throw error;
     }
+    await audit(auth.company.id, auth.user.id, "offer_image", imageId, "offer.image_uploaded", { offerId, mimeType, size: bytes.length });
+    return NextResponse.json({ success: true, id: imageId, imageUrl: "/api/media/" + imageId }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Не удалось загрузить фотографию." }, { status: 503 });
   }

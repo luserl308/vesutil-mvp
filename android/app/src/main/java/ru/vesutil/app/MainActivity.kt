@@ -139,7 +139,7 @@ fun VesutilApp() {
                         notice?.let { Text(it) }
                     }
                 }
-                else -> CompanyDashboard(authenticated = authenticated, onLogin = { tab = 1 })
+                else -> CompanyDashboard(authenticated = authenticated, onLogin = { tab = 1 }, modifier = Modifier.padding(padding))
             }
         }
     }
@@ -147,7 +147,7 @@ fun VesutilApp() {
 
 
 @Composable
-private fun CompanyDashboard(authenticated: Boolean, onLogin: () -> Unit) {
+private fun CompanyDashboard(authenticated: Boolean, onLogin: () -> Unit, modifier: Modifier = Modifier) {
     var company by remember { mutableStateOf<Company?>(null) }
     var branches by remember { mutableStateOf<List<Branch>>(emptyList()) }
     var offers by remember { mutableStateOf<List<ManagedOffer>>(emptyList()) }
@@ -189,14 +189,14 @@ private fun CompanyDashboard(authenticated: Boolean, onLogin: () -> Unit) {
     }
 
     if (!authenticated) {
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Для управления компанией войдите в аккаунт.")
             Button(onClick = onLogin) { Text("Перейти ко входу") }
         }
         return
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Кабинет компании", style = MaterialTheme.typography.headlineSmall)
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

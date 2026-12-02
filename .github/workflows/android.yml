@@ -3,11 +3,17 @@ on:
   pull_request:
     paths:
       - "android/**"
+      - "src/app/api/company/**"
+      - "src/lib/company/**"
+      - "database/migrations/**"
       - ".github/workflows/android.yml"
   push:
     branches: [main, "feat/android-app"]
     paths:
       - "android/**"
+      - "src/app/api/company/**"
+      - "src/lib/company/**"
+      - "database/migrations/**"
       - ".github/workflows/android.yml"
 
 jobs:
@@ -29,3 +35,11 @@ jobs:
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Assemble debug APK
         run: gradle -p android :app:assembleDebug -PVESUTIL_API_BASE_URL=https://example.invalid/
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: vesutil-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

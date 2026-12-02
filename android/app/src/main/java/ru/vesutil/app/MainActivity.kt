@@ -139,18 +139,177 @@ fun VesutilApp() {
                         notice?.let { Text(it) }
                     }
                 }
-                else -> Column(Modifier.padding(padding).fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Кабинет компании", style = MaterialTheme.typography.headlineSmall)
-                    if (!authenticated) {
-                        Text("Войдите или зарегистрируйтесь, чтобы продолжить.")
-                        Button(onClick = { tab = 1 }) { Text("Перейти ко входу") }
-                    } else {
-                        Text("Аккаунт: " + (user?.displayName ?: user?.email.orEmpty()))
-                        Text("Экран управления компанией подключается к серверным методам кабинета. Сейчас в публичном API репозитория доступны каталог и авторизация; безопасные методы CRUD филиалов и предложений ещё требуется добавить.")
-                        Text("Следующий этап: филиалы, создание и редактирование предложений, цены, минимальные объёмы, условия и история изменений.")
+                else -> CompanyDashboard(authenticated = authenticated, onLogin = { tab = 1 })
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun CompanyDashboard(authenticated: Boolean, onLogin: () -> Unit) {
+    var company by remember { mutableStateOf<Company?>(null) }
+    var branches by remember { mutableStateOf<List<Branch>>(emptyList()) }
+    var offers by remember { mutableStateOf<List<ManagedOffer>>(emptyList()) }
+    var options by remember { mutableStateOf(CompanyOptions()) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var legalName by remember { mutableStateOf("") }
+    var displayName by remember { mutableStateOf("") }
+    var taxId by remember { mutableStateOf("") }
+    var branchName by remember { mutableStateOf("") }
+    var branchAddress by remember { mutableStateOf("") }
+    var branchCity by remember { mutableStateOf("") }
+    var offerTitle by remember { mutableStateOf("") }
+    var offerDescription by remember { mutableStateOf("") }
+    var offerSlug by remember { mutableStateOf("") }
+    var price by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf("material") }
+    var branchId by remember { mutableStateOf("") }
+
+    suspend fun refresh() {
+        val api = ApiClient.api
+        val result = api.company()
+        company = result.company
+        branches = result.branches
+        legalName = result.company?.legalName.orEmpty()
+        displayName = result.company?.displayName.orEmpty()
+        taxId = result.company?.taxId.orEmpty()
+        offers = api.managedOffers().data
+        options = api.companyOptions()
+        if (branchId.isBlank()) branchId = branches.firstOrNull()?.id.orEmpty()
+    }
+    LaunchedEffect(authenticated) {
+        if (authenticated) {
+            busy = true
+            try { refresh() } catch (e: Exception) { error = e.message ?: "Не удалось загрузить кабинет" }
+            finally { busy = false }
+        }
+    }
+
+    if (!authenticated) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Для управления компанией войдите в аккаунт.")
+            Button(onClick = onLogin) { Text("Перейти ко входу") }
+        }
+        return
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Кабинет компании", style = MaterialTheme.typography.headlineSmall)
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+
+        if (company == null) {
+            Text("Создать компанию", style = MaterialTheme.typography.titleLarge)
+            OutlinedTextField(legalName, { legalName = it }, Modifier.fillMaxWidth(), label = { Text("Юридическое название") })
+            OutlinedTextField(displayName, { displayName = it }, Modifier.fillMaxWidth(), label = { Text("Название в каталоге") })
+            OutlinedTextField(taxId, { taxId = it }, Modifier.fillMaxWidth(), label = { Text("ИНН (необязательно)") })
+            Button(enabled = !busy && legalName.isNotBlank(), onClick = {
+                kotlinx.coroutines.MainScope().launch {
+                    busy = true
+                    try {
+                        val result = ApiClient.api.createCompany(mapOf("legalName" to legalName, "displayName" to displayName.ifBlank { legalName }, "taxId" to taxId))
+                        if (result.error != null) error = result.error else { message = "Компания создана"; refresh() }
+                    } catch (e: Exception) { error = e.message }
+                    finally { busy = false }
+                }
+            }) { Text("Создать компанию") }
+        } else {
+            Text(company?.displayName.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Роль: " + (company?.role ?: "участник"))
+            OutlinedTextField(displayName, { displayName = it }, Modifier.fillMaxWidth(), label = { Text("Название компании") })
+            OutlinedTextField(legalName, { legalName = it }, Modifier.fillMaxWidth(), label = { Text("Юридическое название") })
+            OutlinedTextField(taxId, { taxId = it }, Modifier.fillMaxWidth(), label = { Text("ИНН") })
+            Button(enabled = !busy, onClick = {
+                kotlinx.coroutines.MainScope().launch {
+                    busy = true
+                    try {
+                        val result = ApiClient.api.updateCompany(mapOf("legalName" to legalName, "displayName" to displayName, "taxId" to taxId))
+                        if (result.error != null) error = result.error else message = "Профиль сохранён"
+                    } catch (e: Exception) { error = e.message }
+                    finally { busy = false }
+                }
+            }) { Text("Сохранить профиль") }
+
+            HorizontalDivider()
+            Text("Филиалы", style = MaterialTheme.typography.titleLarge)
+            branches.forEach { branch ->
+                ElevatedCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(branch.name, fontWeight = FontWeight.SemiBold)
+                        Text(branch.address + ", " + branch.city, style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = { branchId = branch.id }) { Text(if (branchId == branch.id) "Выбран" else "Выбрать для предложения") }
                     }
                 }
             }
+            Text("Добавить филиал", style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(branchName, { branchName = it }, Modifier.fillMaxWidth(), label = { Text("Название филиала") })
+            OutlinedTextField(branchAddress, { branchAddress = it }, Modifier.fillMaxWidth(), label = { Text("Адрес") })
+            OutlinedTextField(branchCity, { branchCity = it }, Modifier.fillMaxWidth(), label = { Text("Город") })
+            Button(enabled = !busy && branchName.isNotBlank() && branchAddress.isNotBlank() && branchCity.isNotBlank(), onClick = {
+                kotlinx.coroutines.MainScope().launch {
+                    busy = true
+                    try {
+                        val result = ApiClient.api.createBranch(mapOf("name" to branchName, "address" to branchAddress, "city" to branchCity))
+                        if (result.error != null) error = result.error else {
+                            branchName = ""; branchAddress = ""; branchCity = ""; branchId = result.id.orEmpty()
+                            refresh(); message = "Филиал добавлен"
+                        }
+                    } catch (e: Exception) { error = e.message }
+                    finally { busy = false }
+                }
+            }) { Text("Добавить филиал") }
+
+            HorizontalDivider()
+            Text("Предложения", style = MaterialTheme.typography.titleLarge)
+            offers.forEach { offer ->
+                ElevatedCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(offer.title, fontWeight = FontWeight.SemiBold)
+                        Text((offer.category ?: "") + " • " + offer.status, style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = {
+                            kotlinx.coroutines.MainScope().launch {
+                                try {
+                                    val nextStatus = if (offer.status == "published") "paused" else "published"
+                                    val result = ApiClient.api.updateOffer(mapOf("offerId" to offer.id, "status" to nextStatus))
+                                    if (result.error != null) error = result.error else { refresh(); message = "Статус предложения обновлён" }
+                                } catch (e: Exception) { error = e.message }
+                            }
+                        }) { Text(if (offer.status == "published") "Приостановить" else "Опубликовать") }
+                    }
+                }
+            }
+
+            Text("Новое предложение", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = kind == "material", onClick = { kind = "material"; offerSlug = "" }, label = { Text("Материал") })
+                FilterChip(selected = kind == "service", onClick = { kind = "service"; offerSlug = "" }, label = { Text("Услуга") })
+            }
+            val choices = if (kind == "material") options.materials else options.services
+            choices.forEach { choice ->
+                FilterChip(selected = offerSlug == choice.slug, onClick = { offerSlug = choice.slug }, label = { Text(choice.name) })
+            }
+            OutlinedTextField(offerTitle, { offerTitle = it }, Modifier.fillMaxWidth(), label = { Text("Название предложения") })
+            OutlinedTextField(offerDescription, { offerDescription = it }, Modifier.fillMaxWidth(), label = { Text("Описание") })
+            OutlinedTextField(price, { price = it }, Modifier.fillMaxWidth(), label = { Text("Цена от (необязательно)") })
+            Button(enabled = !busy && branchId.isNotBlank() && offerSlug.isNotBlank() && offerTitle.isNotBlank(), onClick = {
+                kotlinx.coroutines.MainScope().launch {
+                    busy = true
+                    try {
+                        val payload = mutableMapOf<String, Any>("branchId" to branchId, "kind" to kind, "title" to offerTitle, "description" to offerDescription)
+                        if (kind == "material") payload["materialSlug"] = offerSlug else payload["serviceSlug"] = offerSlug
+                        price.toDoubleOrNull()?.let { payload["priceMin"] = it; payload["priceType"] = "from" }
+                        val result = ApiClient.api.createOffer(payload)
+                        if (result.error != null) error = result.error else {
+                            offerTitle = ""; offerDescription = ""; price = ""; refresh(); message = "Черновик предложения создан"
+                        }
+                    } catch (e: Exception) { error = e.message ?: "Не удалось создать предложение" }
+                    finally { busy = false }
+                }
+            }) { Text("Создать черновик") }
         }
     }
 }

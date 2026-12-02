@@ -16,6 +16,11 @@ on:
       - "database/migrations/**"
       - ".github/workflows/android.yml"
 
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   assemble:
     runs-on: ubuntu-latest

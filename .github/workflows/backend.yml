@@ -1,0 +1,64 @@
+name: Backend build and database check
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "database/**"
+      - "scripts/**"
+      - "package.json"
+      - "next.config.*"
+      - ".github/workflows/backend.yml"
+  push:
+    branches: [main, "feat/android-app"]
+    paths:
+      - "src/**"
+      - "database/**"
+      - "scripts/**"
+      - "package.json"
+      - "next.config.*"
+      - ".github/workflows/backend.yml"
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: vesutil
+          POSTGRES_USER: vesutil
+          POSTGRES_PASSWORD: vesutil_ci_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vesutil -d vesutil"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://vesutil:vesutil_ci_only@localhost:5432/vesutil
+      DATABASE_SSL: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Check local seed scripts
+        run: |
+          node --check scripts/migrate.mjs
+          node --check scripts/seed-catalog.mjs
+          node --check scripts/seed-local-test-data.mjs
+      - name: Apply database migrations
+        run: npm run db:migrate
+      - name: Seed reference catalog
+        run: npm run db:seed:catalog
+      - name: Verify seeded reference data
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "SELECT count(*) AS categories FROM catalog_categories;"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "SELECT count(*) AS materials FROM materials;"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "SELECT count(*) AS service_types FROM service_types;"
+      - name: Build Next.js application
+        run: npm run build

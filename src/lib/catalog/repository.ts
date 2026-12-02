@@ -75,6 +75,7 @@ export async function listOffers(filters: CatalogFilters): Promise<CatalogOffer[
        o.price_unit AS unit,
        COALESCE(o.description, '') AS description,
        o.pickup_available AS "pickupAvailable",
+       (SELECT '/api/media/' || d.id::text FROM offer_documents d WHERE d.offer_id=o.id ORDER BY d.uploaded_at DESC LIMIT 1) AS "imageUrl",
        CASE WHEN o.kind = 'service' THEN '🛠️' ELSE '♻️' END AS icon,
        ARRAY_REMOVE(ARRAY[m.name, st.name, cc.name], NULL) AS keywords,
        false AS demo

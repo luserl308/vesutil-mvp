@@ -20,6 +20,7 @@ export type CatalogOffer = {
   pickupAvailable: boolean;
   icon: string;
   keywords: string[];
+  imageUrl?: string | null;
   demo: boolean;
 };
 

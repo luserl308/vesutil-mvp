@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start -H 0.0.0.0",
     "db:migrate": "node scripts/migrate.mjs",
+    "db:seed:catalog": "node scripts/seed-catalog.mjs",
     "db:seed:local-test": "node scripts/seed-local-test-data.mjs",
     "db:cleanup:local-test": "node scripts/seed-local-test-data.mjs --cleanup"
   },

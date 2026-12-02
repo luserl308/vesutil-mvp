@@ -224,6 +224,32 @@ private fun CompanyDashboard(authenticated: Boolean, onLogin: () -> Unit, modifi
         } else {
             Text(company?.displayName.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("Роль: " + (company?.role ?: "участник"))
+            Text("Статус компании: " + when (company?.status) { "active" -> "опубликована"; "paused" -> "приостановлена"; else -> "черновик" })
+            if (company?.role == "owner" || company?.role == "admin") {
+                if (company?.status != "active") {
+                    Button(enabled = !busy, onClick = {
+                        kotlinx.coroutines.MainScope().launch {
+                            busy = true
+                            try {
+                                val result = ApiClient.api.updateCompany(mapOf("status" to "active"))
+                                if (result.error != null) error = result.error else { refresh(); message = "Компания опубликована. Теперь можно активировать филиалы." }
+                            } catch (e: Exception) { error = e.message }
+                            finally { busy = false }
+                        }
+                    }) { Text("Опубликовать компанию") }
+                } else {
+                    TextButton(enabled = !busy, onClick = {
+                        kotlinx.coroutines.MainScope().launch {
+                            busy = true
+                            try {
+                                val result = ApiClient.api.updateCompany(mapOf("status" to "paused"))
+                                if (result.error != null) error = result.error else { refresh(); message = "Компания приостановлена" }
+                            } catch (e: Exception) { error = e.message }
+                            finally { busy = false }
+                        }
+                    }) { Text("Приостановить компанию") }
+                }
+            }
             OutlinedTextField(displayName, { displayName = it }, Modifier.fillMaxWidth(), label = { Text("Название компании") })
             OutlinedTextField(legalName, { legalName = it }, Modifier.fillMaxWidth(), label = { Text("Юридическое название") })
             OutlinedTextField(taxId, { taxId = it }, Modifier.fillMaxWidth(), label = { Text("ИНН") })
@@ -245,6 +271,20 @@ private fun CompanyDashboard(authenticated: Boolean, onLogin: () -> Unit, modifi
                     Column(Modifier.padding(12.dp)) {
                         Text(branch.name, fontWeight = FontWeight.SemiBold)
                         Text(branch.address + ", " + branch.city, style = MaterialTheme.typography.bodySmall)
+                        Text("Статус: " + when (branch.status) { "active" -> "активен"; "paused" -> "приостановлен"; else -> "черновик" }, style = MaterialTheme.typography.bodySmall)
+                        if ((company?.role == "owner" || company?.role == "admin") && company?.status == "active") {
+                            TextButton(enabled = !busy, onClick = {
+                                kotlinx.coroutines.MainScope().launch {
+                                    busy = true
+                                    try {
+                                        val next = if (branch.status == "active") "paused" else "active"
+                                        val result = ApiClient.api.updateBranch(mapOf("branchId" to branch.id, "status" to next))
+                                        if (result.error != null) error = result.error else { refresh(); message = "Статус филиала обновлён" }
+                                    } catch (e: Exception) { error = e.message }
+                                    finally { busy = false }
+                                }
+                            }) { Text(if (branch.status == "active") "Приостановить филиал" else "Активировать филиал") }
+                        }
                         TextButton(onClick = { branchId = branch.id }) { Text(if (branchId == branch.id) "Выбран" else "Выбрать для предложения") }
                     }
                 }
@@ -269,6 +309,8 @@ private fun CompanyDashboard(authenticated: Boolean, onLogin: () -> Unit, modifi
 
             HorizontalDivider()
             Text("Предложения", style = MaterialTheme.typography.titleLarge)
+            if (company?.status != "active" || branches.none { it.status == "active" })
+                Text("Чтобы предложение появилось в публичном каталоге, опубликуйте компанию и активируйте нужный филиал.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
             offers.forEach { offer ->
                 ElevatedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {

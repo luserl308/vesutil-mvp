@@ -167,6 +167,10 @@ private fun CompanyDashboard(authenticated: Boolean, onLogin: () -> Unit, modifi
     var price by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf("material") }
     var branchId by remember { mutableStateOf("") }
+    var editingOfferId by remember { mutableStateOf("") }
+    var editOfferTitle by remember { mutableStateOf("") }
+    var editOfferDescription by remember { mutableStateOf("") }
+    var editOfferPrice by remember { mutableStateOf("") }
 
     suspend fun refresh() {
         val api = ApiClient.api
@@ -279,10 +283,38 @@ private fun CompanyDashboard(authenticated: Boolean, onLogin: () -> Unit, modifi
                                 } catch (e: Exception) { error = e.message }
                             }
                         }) { Text(if (offer.status == "published") "Приостановить" else "Опубликовать") }
+                        TextButton(onClick = {
+                            editingOfferId = offer.id
+                            editOfferTitle = offer.title
+                            editOfferDescription = offer.description.orEmpty()
+                            editOfferPrice = offer.priceMin?.toString().orEmpty()
+                        }) { Text("Редактировать") }
                     }
                 }
             }
 
+            if (editingOfferId.isNotBlank()) {
+                HorizontalDivider()
+                Text("Редактирование предложения", style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(editOfferTitle, { editOfferTitle = it }, Modifier.fillMaxWidth(), label = { Text("Название") })
+                OutlinedTextField(editOfferDescription, { editOfferDescription = it }, Modifier.fillMaxWidth(), label = { Text("Описание") })
+                OutlinedTextField(editOfferPrice, { editOfferPrice = it }, Modifier.fillMaxWidth(), label = { Text("Цена от") })
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(enabled = !busy && editOfferTitle.isNotBlank(), onClick = {
+                        kotlinx.coroutines.MainScope().launch {
+                            busy = true
+                            try {
+                                val payload = mutableMapOf<String, Any>("offerId" to editingOfferId, "title" to editOfferTitle, "description" to editOfferDescription)
+                                editOfferPrice.toDoubleOrNull()?.let { payload["priceMin"] = it; payload["priceType"] = "from" }
+                                val result = ApiClient.api.updateOffer(payload)
+                                if (result.error != null) error = result.error else { editingOfferId = ""; refresh(); message = "Предложение обновлено" }
+                            } catch (e: Exception) { error = e.message }
+                            finally { busy = false }
+                        }
+                    }) { Text("Сохранить") }
+                    TextButton(onClick = { editingOfferId = "" }) { Text("Отмена") }
+                }
+            }
             Text("Новое предложение", style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = kind == "material", onClick = { kind = "material"; offerSlug = "" }, label = { Text("Материал") })

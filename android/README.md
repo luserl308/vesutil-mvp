@@ -23,6 +23,9 @@ VESUTIL_API_BASE_URL=https://your-domain.example/
 
 ## Текущие функции
 
+- Версия приложения: **1.1.0** (versionCode 2).
+- Выбор фотографии предложения из галереи, загрузка JPG/PNG/WebP до 8 МБ и предварительный просмотр в каталоге.
+
 - Каталог материалов и услуг, поиск, фильтры по городу и категории.
 - Регистрация, вход, проверка сессии и выход.
 - Создание и редактирование профиля компании.
@@ -49,4 +52,4 @@ VESUTIL_API_BASE_URL=https://your-domain.example/
 gradle -p android :app:assembleDebug -PVESUTIL_API_BASE_URL=https://your-domain.example/
 ```
 
-В проекте пока нет Gradle wrapper; CI устанавливает Gradle 8.9 отдельно.
+В проекте пока нет Gradle wrapper; CI устанавливает Gradle 8.9 отдельно. Debug APK 1.1.0 собирается GitHub Actions как артефакт `vesutil-debug-apk`.

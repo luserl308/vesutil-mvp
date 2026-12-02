@@ -30,6 +30,15 @@ data class Offer(
 data class User(val id: String? = null, val email: String? = null, @SerializedName("displayName") val displayName: String? = null, val status: String? = null)
 data class MeResponse(val authenticated: Boolean = false, val user: User? = null, val error: String? = null)
 data class AuthResponse(val success: Boolean? = null, val message: String? = null, val error: String? = null)
+data class Company(val id: String? = null, val legalName: String = "", val displayName: String = "", val taxId: String? = null, val description: String? = null, val role: String? = null)
+data class Branch(val id: String = "", val name: String = "", val address: String = "", val city: String = "", val region: String? = null)
+data class CompanyResponse(val company: Company? = null, val role: String? = null, val branches: List<Branch> = emptyList(), val error: String? = null)
+data class CompanyListResponse(val data: List<Branch> = emptyList(), val error: String? = null)
+data class ManagedOffer(val id: String = "", val branchId: String = "", val kind: String = "", val title: String = "", val description: String? = null, val priceType: String? = null, val priceMin: Double? = null, val priceMax: Double? = null, val priceUnit: String? = null, val minimumQuantity: Double? = null, val quantityUnit: String? = null, val status: String = "draft", val category: String? = null)
+data class ManagedOffersResponse(val data: List<ManagedOffer> = emptyList(), val error: String? = null)
+data class CatalogOption(val slug: String = "", val name: String = "")
+data class CompanyOptions(val materials: List<CatalogOption> = emptyList(), val services: List<CatalogOption> = emptyList())
+data class MutationResponse(val success: Boolean? = null, val id: String? = null, val companyId: String? = null, val status: String? = null, val error: String? = null)
 
 interface VesutilApi {
     @GET("api/catalog/offers") suspend fun offers(@Query("kind") kind: String, @Query("q") query: String? = null, @Query("city") city: String? = null, @Query("category") category: String? = null, @Query("pickup") pickup: Boolean? = null): ApiEnvelope<List<Offer>>
@@ -38,6 +47,15 @@ interface VesutilApi {
     @POST("api/auth/login") suspend fun login(@Body body: Map<String, String>): AuthResponse
     @POST("api/auth/register") suspend fun register(@Body body: Map<String, String>): AuthResponse
     @POST("api/auth/logout") suspend fun logout(): AuthResponse
+    @GET("api/company") suspend fun company(): CompanyResponse
+    @POST("api/company") suspend fun createCompany(@Body body: Map<String, String>): MutationResponse
+    @PATCH("api/company") suspend fun updateCompany(@Body body: Map<String, String>): MutationResponse
+    @GET("api/company/branches") suspend fun branches(): CompanyListResponse
+    @POST("api/company/branches") suspend fun createBranch(@Body body: Map<String, String>): MutationResponse
+    @GET("api/company/offers") suspend fun managedOffers(): ManagedOffersResponse
+    @GET("api/company/options") suspend fun companyOptions(): CompanyOptions
+    @POST("api/company/offers") suspend fun createOffer(@Body body: Map<String, Any>): MutationResponse
+    @PATCH("api/company/offers") suspend fun updateOffer(@Body body: Map<String, Any>): MutationResponse
 }
 
 object ApiClient {

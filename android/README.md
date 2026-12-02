@@ -1,49 +1,52 @@
 # Vesutil Android
 
-Native Android client built with Kotlin and Jetpack Compose. The app uses the existing Vesutil Next.js server; it never connects directly to PostgreSQL.
+Нативный Android-клиент на Kotlin + Jetpack Compose. Приложение обращается к API собственного Vesutil Next.js сервера и никогда не подключается напрямую к PostgreSQL.
 
-## Requirements
+## Требования для разработки
 
-- Android Studio with Android Gradle Plugin 8.7.3 support
+- Android Studio с поддержкой Android Gradle Plugin 8.7.3
 - JDK 17
 - Android SDK 35
 - Gradle 8.9
 
-## Configure the server
+## Адрес собственного сервера
 
-Set the deployed Vesutil origin in `android/gradle.properties`:
+В `android/gradle.properties` указывается базовый URL API:
 
 ```properties
-VESUTIL_API_BASE_URL=https://your-vesutil-host.example/
+VESUTIL_API_BASE_URL=https://your-domain.example/
 ```
 
-The URL must end with `/`. The client sends an `Origin` header for the configured host and keeps the HttpOnly session cookie in an in-memory OkHttp CookieJar.
+Для локального тестирования на эмуляторе можно использовать адрес компьютера-хоста, доступный из эмулятора. Для физического телефона нужен доступный ему адрес сервера в локальной сети или домен с HTTPS. URL должен заканчиваться на `/`.
 
-## Current app functionality
+Клиент отправляет заголовок `Origin` для заданного хоста и хранит HttpOnly session cookie в памяти OkHttp CookieJar.
 
-- Material and service catalog, search, city and category filters
-- Registration, login, session lookup and logout
-- Company profile creation and editing
-- Branch creation and listing
-- Company offer listing, creation as draft, editing title/description/price, publish/pause status changes
-- Server-side membership and role checks; audit events for company, branch and offer changes
+## Текущие функции
 
-## Server requirements
+- Каталог материалов и услуг, поиск, фильтры по городу и категории.
+- Регистрация, вход, проверка сессии и выход.
+- Создание и редактирование профиля компании.
+- Создание и просмотр филиалов.
+- Просмотр предложений компании.
+- Создание черновиков, изменение названия, описания и цены, публикация и приостановка.
+- Серверная проверка членства и ролей; аудит действий.
 
-1. Configure PostgreSQL using `DATABASE_URL`.
-2. Review and apply migrations `database/migrations/0001_catalog_schema.sql` through `0005_local_auth.sql` in order. Test on a disposable database first; the repository README describes the current migration status.
-3. Configure SMTP so registration can send email-verification messages.
-4. Seed catalog reference data, including materials and service types, before creating offers.
-5. Deploy the updated Next.js service, then set `VESUTIL_API_BASE_URL` to that deployment.
+## Подготовка собственного сервера
 
-Company creation assigns the current user the owner role. All company/branch/offer reads and writes are authorized server-side against the user's active company membership. The app does not expose database credentials.
+1. Установить PostgreSQL (локально через Docker Compose или на отдельном сервере).
+2. Проверить и применить миграции `database/migrations/0001_catalog_schema.sql` — `0005_local_auth.sql` по порядку на тестовой БД.
+3. Настроить переменные окружения сервера, SMTP и HTTPS.
+4. Заполнить справочники материалов и видов услуг.
+5. Развернуть Next.js на собственном сервере и указать его URL в `VESUTIL_API_BASE_URL`.
 
-## Build
+Не используйте демонстрационные пароли и локальные значения из `.env.example` на рабочем сервере. PostgreSQL не должен быть открыт в интернет; доступ к нему должен идти только от backend.
 
-Open `android/` in Android Studio and sync Gradle. A GitHub Actions workflow also assembles a debug APK on changes to `android/**`:
+## Сборка
+
+Откройте каталог `android/` в Android Studio и выполните Gradle Sync. В GitHub Actions также настроена сборка debug APK при изменениях Android-кода:
 
 ```bash
-gradle -p android :app:assembleDebug -PVESUTIL_API_BASE_URL=https://your-vesutil-host.example/
-``
+gradle -p android :app:assembleDebug -PVESUTIL_API_BASE_URL=https://your-domain.example/
+```
 
-The project currently has no Gradle wrapper; the CI workflow installs Gradle 8.9 directly.
+В проекте пока нет Gradle wrapper; CI устанавливает Gradle 8.9 отдельно.

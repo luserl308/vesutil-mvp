@@ -1,5 +1,6 @@
 package ru.vesutil.app.data
 
+import ru.vesutil.app.BuildConfig
 import com.google.gson.annotations.SerializedName
 import okhttp3.Cookie
 import okhttp3.CookieJar

@@ -201,7 +201,7 @@ private fun CompanyDashboard(authenticated: Boolean, onLogin: () -> Unit, modifi
                 try {
                     val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
                     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IllegalStateException("Не удалось прочитать фотографию")
-                    if (bytes.size > 8 * 1024 * 1024) error("Фотография должна быть не больше 8 МБ")
+                    if (bytes.size > 8 * 1024 * 1024) throw IllegalArgumentException("Фотография должна быть не больше 8 МБ")
                     val ext = when (mime) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
                     val body = bytes.toRequestBody(mime.toMediaType())
                     val part = MultipartBody.Part.createFormData("file", "vesutil-photo.$ext", body)
